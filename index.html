@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1b1a18">
+<title>수채화 카메라</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#1b1a18;color:#f3efe6;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px}
+.top h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.5px}
+.ibtn{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#f3efe6;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ibtn:active{background:rgba(255,255,255,.25)}
+#stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:#111}
+#cv{width:100%;height:100%;object-fit:contain;display:block}
+#vid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+#recbadge{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(220,50,50,.92);color:#fff;font-size:14px;font-weight:700;padding:5px 14px;border-radius:16px;display:none;font-variant-numeric:tabular-nums}
+#recbadge.on{display:block}
+.modes{display:flex;justify-content:center;gap:6px;padding:10px 0 0}
+.modes button{border:0;background:transparent;color:#a59f92;font-size:15px;font-weight:600;padding:6px 18px;border-radius:16px;cursor:pointer}
+.modes button.on{background:rgba(255,255,255,.14);color:#f3efe6}
+.bottom{display:flex;align-items:center;justify-content:space-around;padding:10px 16px calc(env(safe-area-inset-bottom) + 18px)}
+#thumb{width:56px;height:56px;border-radius:12px;border:2px solid rgba(255,255,255,.35);background:#2a2926 center/cover no-repeat;cursor:pointer}
+#shutter{width:76px;height:76px;border-radius:50%;border:4px solid #f3efe6;background:transparent;padding:0;cursor:pointer;position:relative}
+#shutter::after{content:"";position:absolute;inset:6px;border-radius:50%;background:#f3efe6;transition:all .15s}
+#shutter.video::after{background:#e5384a}
+#shutter.rec::after{inset:20px;border-radius:8px;background:#e5384a}
+#shutter:active::after{transform:scale(.86)}
+#start{position:absolute;inset:0;background:#1b1a18;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;z-index:5}
+#start .logo{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#4fc3e0,transparent 55%),radial-gradient(circle at 70% 40%,#ff7a5c,transparent 55%),radial-gradient(circle at 50% 75%,#9be15d,transparent 55%),#f6f0e3;filter:blur(1px)}
+#start h2{margin:0;font-size:24px;font-weight:600}
+#start p{margin:0;color:#b9b3a6;font-size:14px;line-height:1.6}
+.big{background:#f3efe6;color:#1b1a18;border:0;border-radius:28px;padding:14px 36px;font-size:17px;font-weight:700;cursor:pointer}
+#err{color:#f0a08c;font-size:13px;line-height:1.6;max-width:320px}
+#panel{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(30,29,27,.94);border-radius:18px;padding:12px 18px;display:none;z-index:3;backdrop-filter:blur(10px)}
+#panel.on{display:block}
+#panel label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;margin:12px 0}
+#panel input[type=range]{flex:1;max-width:60%;accent-color:#ff9a5c}
+.ov{position:fixed;inset:0;background:#1b1a18;z-index:20;display:none;flex-direction:column}
+.ov.on{display:flex}
+.ovhead{display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px}
+.ovhead h3{margin:0;font-size:17px}
+#grid{flex:1;overflow:auto;padding:4px 8px 20px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-content:start}
+#grid div.it{aspect-ratio:1;background:#2a2926 center/cover no-repeat;border-radius:8px;cursor:pointer;position:relative}
+#grid div.it.v::after{content:"▶";position:absolute;right:6px;bottom:4px;font-size:15px;color:#fff;text-shadow:0 0 4px #000}
+#empty{grid-column:1/-1;color:#8d887c;text-align:center;margin-top:60px;font-size:14px}
+#viewImg,#viewVid{flex:1;min-height:0;width:100%;object-fit:contain;background:#111}
+#viewVid{display:none}
+.acts{display:flex;gap:10px;justify-content:center;padding:14px 12px calc(env(safe-area-inset-bottom) + 16px)}
+.acts button{flex:1;max-width:120px;border:0;border-radius:14px;padding:13px 0;font-size:15px;font-weight:600;background:rgba(255,255,255,.14);color:#f3efe6;cursor:pointer}
+.acts .del{color:#f0a08c}
+#toast{position:fixed;left:50%;top:80px;transform:translateX(-50%);background:rgba(243,239,230,.96);color:#1b1a18;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <h1>🎨 수채화 카메라</h1>
+    <button class="ibtn" id="btnSet" aria-label="설정">⚙️</button>
+  </div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <video id="vid" playsinline muted autoplay></video>
+    <div id="flash"></div>
+    <div id="recbadge">● 00:00</div>
+    <div id="panel">
+      <label>수채화 강도 <input type="range" id="rStrength" min="0" max="100" value="100"></label>
+      <label>색감(화려함) <input type="range" id="rVivid" min="0" max="100" value="85"></label>
+      <label>콘트라스트 <input type="range" id="rContrast" min="0" max="100" value="75"></label>
+      <label>종이 질감 <input type="range" id="rPaper" min="0" max="100" value="40"></label>
+      <label>번진 가장자리 <input type="checkbox" id="cBleed"></label>
+    </div>
+  </div>
+  <div class="modes">
+    <button id="mPhoto" class="on">사진</button>
+    <button id="mVideo">영상</button>
+  </div>
+  <div class="bottom">
+    <div id="thumb" aria-label="갤러리"></div>
+    <button id="shutter" aria-label="촬영"></button>
+    <button class="ibtn" id="btnFlip" aria-label="카메라 전환">🔄</button>
+  </div>
+
+  <div id="start">
+    <div class="logo"></div>
+    <h2>수채화 카메라</h2>
+    <p>카메라로 보이는 풍경이 실시간으로<br>선명하고 화려한 수채화처럼 보이고,<br>사진·영상 모두 그 분위기 그대로 저장됩니다.</p>
+    <button class="big" id="btnStart">카메라 시작</button>
+    <div id="err"></div>
+  </div>
+</div>
+
+<div class="ov" id="gal">
+  <div class="ovhead"><h3>내 수채화</h3><button class="ibtn" id="galClose">✕</button></div>
+  <div id="grid"></div>
+</div>
+<div class="ov" id="view">
+  <div class="ovhead"><h3 id="viewTitle"></h3><button class="ibtn" id="viewClose">✕</button></div>
+  <img id="viewImg" alt="">
+  <video id="viewVid" controls playsinline></video>
+  <div class="acts">
+    <button id="aSave">💾 저장</button>
+    <button id="aShare">📤 공유</button>
+    <button id="aDel" class="del">🗑 삭제</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const cv=$('cv'), vid=$('vid');
+const toast=(m)=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2000)};
+
+/* ---------- WebGL 수채화 셰이더 (선명 + 화려) ---------- */
+const gl=cv.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,alpha:false})||cv.getContext('experimental-webgl',{preserveDrawingBuffer:true});
+const VS=`attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
+const FS=`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 uv;
+uniform sampler2D tex;
+uniform vec2 res;
+uniform float strength,paper,bleed,mirror,vivid,contrast;
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.03+1.7;a*=.5;}return v;}
+float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
+vec4 quad(vec2 p,vec2 d){
+ vec3 m=vec3(0.);float s2=0.;
+ for(int j=0;j<3;j++){for(int i=0;i<3;i++){
+  vec3 c=texture2D(tex,p+vec2(float(i),float(j))*d).rgb;m+=c;s2+=dot(c,c);}}
+ m/=9.;return vec4(m,abs(s2/9.-dot(m,m)));
+}
+float L(vec2 p){return lum(texture2D(tex,p).rgb);}
+void main(){
+ vec2 suv=uv; if(mirror>.5) suv.x=1.-suv.x;
+ vec3 orig=texture2D(tex,suv).rgb;
+ float sc=max(res.x,res.y)/960.;
+ vec2 tx=1./res;
+ vec2 w=(vec2(fbm(uv*7.),fbm(uv*7.+9.3))-.5)*.006*strength;
+ vec2 p=suv+w;
+ /* 쿠와하라: 작은 반경으로 선명함 유지 */
+ vec2 d=tx*1.0*sc;
+ vec4 a=quad(p,vec2(d.x,d.y)),b=quad(p,vec2(-d.x,d.y)),c=quad(p,vec2(d.x,-d.y)),e=quad(p,vec2(-d.x,-d.y));
+ vec4 best=a; if(b.w<best.w)best=b; if(c.w<best.w)best=c; if(e.w<best.w)best=e;
+ vec3 col=best.rgb;
+ /* 원본 디테일을 되살려 선명하게 */
+ col=mix(col,orig,.25);
+ float n=6.; vec3 q=floor(col*n+.5)/n; col=mix(col,q,.22);
+ /* 화려한 색감: 채도 대폭 증가 */
+ float l=lum(col);
+ col=mix(vec3(l),col,1.+1.1*vivid);
+ /* 콘트라스트 + S커브 */
+ col=(col-.5)*(1.+.6*contrast)+.5;
+ col=mix(col,smoothstep(0.,1.,clamp(col,0.,1.)),.4*contrast);
+ col=clamp(col,0.,1.);
+ /* 물감 고임 + 또렷한 윤곽 */
+ vec2 es=tx*1.3*sc;
+ float gx=L(p+vec2(es.x,0.))-L(p-vec2(es.x,0.))+.5*(L(p+es)-L(p-es)+L(p+vec2(es.x,-es.y))-L(p+vec2(-es.x,es.y)));
+ float gy=L(p+vec2(0.,es.y))-L(p-vec2(0.,es.y))+.5*(L(p+es)-L(p-es)-L(p+vec2(es.x,-es.y))+L(p+vec2(-es.x,es.y)));
+ float ed=smoothstep(.10,.50,length(vec2(gx,gy)));
+ col*=1.-ed*.55*strength*vec3(.7,.8,1.);
+ /* 물얼룩 + 안료 입자 + 종이 */
+ col*=.95+.10*fbm(uv*3.2+3.);
+ float gr=fbm(uv*res/(5.*sc));
+ col*=1.-(gr-.5)*.16*paper*strength;
+ float fib=fbm(gl_FragCoord.xy/(1.6*sc))*.6+hash(floor(gl_FragCoord.xy/sc))*.4;
+ col*=mix(1.,.90+.20*fib,paper);
+ vec3 pc=vec3(.99,.975,.95);
+ float dist=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+ float m=smoothstep(.0,.05,dist+(fbm(uv*13.)-.5)*.07);
+ col=mix(pc,col,mix(1.,m,bleed));
+ gl_FragColor=vec4(clamp(mix(orig,col,clamp(strength*1.15,0.,1.)),0.,1.),1.);
+}`;
+let U={};
+function initGL(){
+  if(!gl) return false;
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+  const pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));
+  gl.linkProgram(pr);gl.useProgram(pr);
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  ['tex','res','strength','paper','bleed','mirror','vivid','contrast'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.uniform1i(U.tex,0);
+  return true;
+}
+
+/* ---------- 설정 (v2 기본값: 선명·화려) ---------- */
+const S={strength:1,vivid:.85,contrast:.75,paper:.4,bleed:0};
+try{const j=JSON.parse(localStorage.getItem('wc_set_v2')||'null');if(j)Object.assign(S,j)}catch(e){}
+$('rStrength').value=S.strength*100;$('rVivid').value=S.vivid*100;$('rContrast').value=S.contrast*100;$('rPaper').value=S.paper*100;$('cBleed').checked=!!S.bleed;
+const saveSet=()=>{try{localStorage.setItem('wc_set_v2',JSON.stringify(S))}catch(e){}};
+$('rStrength').oninput=e=>{S.strength=e.target.value/100;saveSet()};
+$('rVivid').oninput=e=>{S.vivid=e.target.value/100;saveSet()};
+$('rContrast').oninput=e=>{S.contrast=e.target.value/100;saveSet()};
+$('rPaper').oninput=e=>{S.paper=e.target.value/100;saveSet()};
+$('cBleed').onchange=e=>{S.bleed=e.target.checked?1:0;saveSet()};
+$('btnSet').onclick=()=>$('panel').classList.toggle('on');
+
+/* ---------- 카메라 ---------- */
+let stream=null,facing='environment',running=false;
+async function openCam(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}});
+  vid.srcObject=stream;
+  await vid.play();
+}
+function render(){
+  const vw=vid.videoWidth,vh=vid.videoHeight;
+  if(!vw||!vh||vid.readyState<2) return false;
+  const k=Math.min(1,1280/Math.max(vw,vh));
+  const w=Math.round(vw*k),h=Math.round(vh*k);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;gl.viewport(0,0,w,h)}
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,vid);
+  gl.uniform2f(U.res,w,h);
+  gl.uniform1f(U.strength,S.strength);gl.uniform1f(U.paper,S.paper);gl.uniform1f(U.bleed,S.bleed);
+  gl.uniform1f(U.vivid,S.vivid);gl.uniform1f(U.contrast,S.contrast);
+  gl.uniform1f(U.mirror,facing==='user'?1:0);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  return true;
+}
+function loop(){
+  if(!running) return;
+  if(!document.hidden||rec) render();
+  if('requestVideoFrameCallback' in vid) vid.requestVideoFrameCallback(loop); else requestAnimationFrame(loop);
+}
+$('btnStart').onclick=async()=>{
+  $('err').textContent='';
+  try{
+    if(!initGL()) throw new Error('이 기기는 WebGL을 지원하지 않습니다.');
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('카메라를 쓰려면 https:// 주소(또는 localhost)로 열어야 합니다. 파일로 직접 열면 폰에서는 카메라가 막힙니다.');
+    await openCam();
+    $('start').style.display='none';
+    running=true;loop();
+  }catch(e){
+    let m=e.message||String(e);
+    if(e.name==='NotAllowedError') m='카메라 권한이 거부되었습니다. 브라우저 설정에서 카메라를 허용해 주세요.';
+    if(e.name==='NotFoundError') m='사용 가능한 카메라를 찾지 못했습니다.';
+    $('err').textContent=m;
+  }
+};
+$('btnFlip').onclick=async()=>{
+  if(rec){toast('녹화 중에는 전환할 수 없습니다');return}
+  facing=facing==='environment'?'user':'environment';
+  try{await openCam()}catch(e){facing=facing==='environment'?'user':'environment';toast('카메라를 전환할 수 없습니다')}
+};
+
+/* ---------- 저장소 (IndexedDB) ---------- */
+let db;
+const idbReq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function openDB(){
+  const r=indexedDB.open('watercolor_cam',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('shots',{keyPath:'id',autoIncrement:true});
+  db=await idbReq(r);
+}
+const store=m=>db.transaction('shots',m).objectStore('shots');
+const addShot=(blob,kind,thumb)=>idbReq(store('readwrite').add({blob,kind:kind||'photo',thumb:thumb||null,t:Date.now()}));
+const allShots=async()=>(await idbReq(store('readonly').getAll())).sort((a,b)=>b.t-a.t);
+const delShot=id=>idbReq(store('readwrite').delete(id));
+const thumbOf=x=>x.kind==='video'?(x.thumb||null):x.blob;
+
+/* ---------- 모드 / 촬영 / 녹화 ---------- */
+let mode='photo',rec=null,recChunks=[],recT0=0,recTimer=null,recThumb=null,micStream=null;
+function setMode(m){
+  if(rec) return;
+  mode=m;
+  $('mPhoto').classList.toggle('on',m==='photo');$('mVideo').classList.toggle('on',m==='video');
+  $('shutter').classList.toggle('video',m==='video');
+}
+$('mPhoto').onclick=()=>setMode('photo');
+$('mVideo').onclick=()=>setMode('video');
+
+function shootPhoto(){
+  if(!render()){toast('아직 영상이 준비되지 않았습니다');return}
+  const f=$('flash');f.style.transition='none';f.style.opacity='.85';
+  requestAnimationFrame(()=>{f.style.transition='opacity .35s';f.style.opacity='0'});
+  if(navigator.vibrate) navigator.vibrate(30);
+  cv.toBlob(async b=>{
+    if(!b){toast('저장 실패');return}
+    try{await addShot(b,'photo');toast('수채화 사진이 저장되었습니다');refreshThumb()}
+    catch(e){toast('저장 공간 오류')}
+  },'image/jpeg',.95);
+}
+function pickMime(){
+  if(!window.MediaRecorder) return '';
+  const c=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  for(const m of c){try{if(MediaRecorder.isTypeSupported(m))return m}catch(e){}}
+  return '';
+}
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+async function startRec(){
+  if(!window.MediaRecorder||!cv.captureStream){toast('이 브라우저는 영상 녹화를 지원하지 않습니다');return}
+  if(!render()){toast('아직 영상이 준비되지 않았습니다');return}
+  const cs=cv.captureStream(30);
+  try{micStream=await navigator.mediaDevices.getUserMedia({audio:true});micStream.getAudioTracks().forEach(t=>cs.addTrack(t))}
+  catch(e){micStream=null;toast('마이크 없이 녹화합니다')}
+  const mime=pickMime();
+  let r;
+  try{r=new MediaRecorder(cs,mime?{mimeType:mime,videoBitsPerSecond:6000000}:{videoBitsPerSecond:6000000})}
+  catch(e){try{r=new MediaRecorder(cs)}catch(e2){toast('녹화를 시작할 수 없습니다');return}}
+  recChunks=[];recThumb=null;
+  cv.toBlob(b=>{recThumb=b},'image/jpeg',.8);
+  r.ondataavailable=e=>{if(e.data&&e.data.size)recChunks.push(e.data)};
+  r.onstop=async()=>{
+    clearInterval(recTimer);
+    if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}
+    $('recbadge').classList.remove('on');$('shutter').classList.remove('rec');
+    $('mPhoto').disabled=$('mVideo').disabled=false;
+    const type=(r.mimeType||mime||'video/webm').split(';')[0];
+    const blob=new Blob(recChunks,{type});
+    rec=null;
+    if(!blob.size){toast('녹화된 영상이 없습니다');return}
+    try{await addShot(blob,'video',recThumb);toast('수채화 영상이 저장되었습니다');refreshThumb()}
+    catch(e){toast('저장 공간 오류: 영상이 너무 큽니다')}
+  };
+  rec=r;r.start(1000);
+  recT0=Date.now();
+  $('recbadge').textContent='● 00:00';$('recbadge').classList.add('on');$('shutter').classList.add('rec');
+  $('mPhoto').disabled=$('mVideo').disabled=true;
+  recTimer=setInterval(()=>{$('recbadge').textContent='● '+fmt(Math.floor((Date.now()-recT0)/1000))},500);
+  if(navigator.vibrate) navigator.vibrate(30);
+}
+function stopRec(){if(rec&&rec.state!=='inactive')rec.stop()}
+$('shutter').onclick=()=>{
+  if(!running) return;
+  if(mode==='photo') shootPhoto();
+  else if(rec) stopRec(); else startRec();
+};
+
+/* ---------- 갤러리 / 보기 ---------- */
+let urls=[],cur=null,curUrl=null;
+function clearUrls(){urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
+async function refreshThumb(){
+  const s=await allShots();
+  $('thumb').style.backgroundImage='';
+  const tb=s.length?thumbOf(s[0]):null;
+  if(tb){const u=URL.createObjectURL(tb);$('thumb').style.backgroundImage=`url(${u})`;setTimeout(()=>URL.revokeObjectURL(u),30000)}
+}
+async function openGallery(){
+  const s=await allShots();clearUrls();
+  const g=$('grid');g.innerHTML='';
+  if(!s.length){g.innerHTML='<div id="empty">아직 촬영한 사진·영상이 없습니다</div>'}
+  s.forEach(x=>{
+    const d=document.createElement('div');d.className='it'+(x.kind==='video'?' v':'');
+    const tb=thumbOf(x);
+    if(tb){const u=URL.createObjectURL(tb);urls.push(u);d.style.backgroundImage=`url(${u})`}
+    d.onclick=()=>openView(x);g.appendChild(d);
+  });
+  $('gal').classList.add('on');
+}
+function fname(x){
+  const d=new Date(x.t),p=n=>String(n).padStart(2,'0');
+  const ext=x.kind==='video'?((x.blob.type||'').includes('mp4')?'mp4':'webm'):'jpg';
+  return `watercolor_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`;
+}
+function openView(x){
+  cur=x;
+  if(curUrl)URL.revokeObjectURL(curUrl);
+  curUrl=URL.createObjectURL(x.blob);
+  const isV=x.kind==='video';
+  $('viewImg').style.display=isV?'none':'block';
+  $('viewVid').style.display=isV?'block':'none';
+  if(isV){$('viewVid').src=curUrl;$('viewVid').load()} else {$('viewImg').src=curUrl}
+  $('viewTitle').textContent=(isV?'🎬 ':'🖼 ')+new Date(x.t).toLocaleString('ko-KR');
+  $('view').classList.add('on');
+}
+function closeView(){
+  $('viewVid').pause();$('viewVid').removeAttribute('src');$('viewVid').load();
+  $('view').classList.remove('on');
+}
+$('thumb').onclick=openGallery;
+$('galClose').onclick=()=>{$('gal').classList.remove('on');clearUrls()};
+$('viewClose').onclick=closeView;
+$('aSave').onclick=()=>{
+  if(!cur)return;
+  const a=document.createElement('a');a.href=URL.createObjectURL(cur.blob);a.download=fname(cur);
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
+  toast('다운로드를 시작합니다');
+};
+$('aShare').onclick=async()=>{
+  if(!cur)return;
+  const file=new File([cur.blob],fname(cur),{type:cur.blob.type||(cur.kind==='video'?'video/mp4':'image/jpeg')});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:'수채화 카메라'})}catch(e){}
+  }else toast('이 브라우저는 공유를 지원하지 않습니다. 저장 버튼을 사용하세요');
+};
+$('aDel').onclick=async()=>{
+  if(!cur||!confirm('삭제할까요?'))return;
+  await delShot(cur.id);cur=null;closeView();
+  await openGallery();refreshThumb();
+};
+
+openDB().then(refreshThumb).catch(()=>{});
+})();
+</script>
+</body>
+</html>
